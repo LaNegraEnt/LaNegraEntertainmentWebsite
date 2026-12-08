@@ -117,7 +117,14 @@ jobs:
         run: |
           DIR="${SFTP_REMOTE_DIR:-public_html}/lanegra-chat"
           lftp --version | head -1
-          if ! LIST=$(lftp -u "$SFTP_USERNAME,$SFTP_PASSWORD" -p "${SFTP_PORT:-21}" "ftp://$SFTP_HOST" -e "cls -1a \"$DIR/\"; bye" 2>lftp-err.txt); then
+          # De FTP-server hapert soms even: tot 3 keer proberen, met een halve minuut pauze
+          OK=0
+          for i in 1 2 3; do
+            if LIST=$(lftp -u "$SFTP_USERNAME,$SFTP_PASSWORD" -p "${SFTP_PORT:-21}" "ftp://$SFTP_HOST" -e "cls -1a \"$DIR/\"; bye" 2>lftp-err.txt); then OK=1; break; fi
+            echo "::warning::FTP-poging $i om $DIR uit te lezen mislukte: $(tr '\n' ' ' < lftp-err.txt)"
+            sleep 30
+          done
+          if [ "$OK" != 1 ]; then
             echo "::error::FTP: kon $DIR niet uitlezen: $(tr '\n' ' ' < lftp-err.txt)"
             exit 1
           fi
