@@ -116,3 +116,56 @@
     cmd('unMute'); cmd('setVolume', [100]); cmd('seekTo', [0, true]); cmd('playVideo');
   });
 })();
+
+/* Google Analytics 4 (G-G2DXEQDSCM): laadt pas nadat de bezoeker toestemming geeft (AVG / cookiewet).
+   De keuze wordt onthouden; via een link "Cookie-instellingen" onderaan kan de bezoeker hem wijzigen. */
+(function () {
+  var ID = 'G-G2DXEQDSCM', KEY = 'ln-cookies';
+  window.dataLayer = window.dataLayer || [];
+  window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
+  var lang = (document.documentElement.lang || 'nl').slice(0, 2);
+  var T = {
+    nl: ['We gebruiken analytische cookies (Google Analytics) om te zien hoe bezoekers onze site gebruiken. Mag dat?', 'Akkoord', 'Weigeren', 'Meer over privacy', '/algemene-voorwaarden.html#privacy', 'Cookie-instellingen'],
+    en: ['We use analytics cookies (Google Analytics) to see how visitors use our site. Is that okay?', 'Accept', 'Decline', 'More about privacy', '/en/terms.html#privacy', 'Cookie settings'],
+    de: ['Wir verwenden Analyse-Cookies (Google Analytics), um zu sehen, wie Besucher unsere Website nutzen. Sind Sie einverstanden?', 'Akzeptieren', 'Ablehnen', 'Mehr zum Datenschutz', '/en/terms.html#privacy', 'Cookie-Einstellungen'],
+    es: ['Usamos cookies analíticas (Google Analytics) para ver cómo usan nuestra web los visitantes. ¿Te parece bien?', 'Aceptar', 'Rechazar', 'Más sobre privacidad', '/en/terms.html#privacy', 'Configuración de cookies']
+  }[lang] || null;
+  if (!T) return;
+
+  function lees() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
+  function bewaar(v) { try { localStorage.setItem(KEY, v); } catch (e) {} }
+  var geladen = false;
+  function laadGA() {
+    if (geladen) return; geladen = true;
+    window.gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'granted' });
+    window.gtag('js', new Date());
+    window.gtag('config', ID, { anonymize_ip: true });
+    var s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + ID;
+    document.head.appendChild(s);
+  }
+  function verwijderGA() { document.cookie.split(';').forEach(function (c) { var n = c.split('=')[0].trim(); if (/^_ga/.test(n)) document.cookie = n + '=; Max-Age=0; path=/; domain=.' + location.hostname.replace(/^www\./, ''); }); }
+
+  function banner() {
+    if (document.querySelector('.ck-banner')) return;
+    var d = document.createElement('div');
+    d.className = 'ck-banner'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-live', 'polite'); d.setAttribute('aria-label', T[5]);
+    d.innerHTML = '<p>' + T[0] + ' <a href="' + T[4] + '">' + T[3] + '</a></p><div class="ck-btns"><button type="button" class="btn btn-yellow btn-sm" data-ck="ja">' + T[1] + '</button><button type="button" class="btn btn-ghost btn-sm" data-ck="nee">' + T[2] + '</button></div>';
+    d.addEventListener('click', function (e) {
+      var k = e.target.getAttribute && e.target.getAttribute('data-ck'); if (!k) return;
+      bewaar(k); d.remove();
+      if (k === 'ja') laadGA(); else verwijderGA();
+    });
+    document.body.appendChild(d);
+  }
+
+  var keuze = lees();
+  if (keuze === 'ja') laadGA(); else if (keuze !== 'nee') banner();
+
+  // Link onderaan de pagina om de keuze te wijzigen
+  var fb = document.querySelector('.footer-bottom .wrap');
+  if (fb) {
+    var a = document.createElement('a'); a.href = '#'; a.className = 'ck-link'; a.textContent = T[5];
+    a.addEventListener('click', function (e) { e.preventDefault(); try { localStorage.removeItem(KEY); } catch (x) {} banner(); });
+    fb.appendChild(document.createTextNode(' · ')); fb.appendChild(a);
+  }
+})();

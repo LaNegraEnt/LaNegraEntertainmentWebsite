@@ -646,3 +646,12 @@ button.btn { font-family: inherit; cursor: pointer; }
 .faq-wrap .faq-item summary::after { content: '+'; font-size: 24px; line-height: 1; color: var(--punch); }
 .faq-wrap .faq-item[open] summary::after { content: '–'; }
 .faq-wrap .faq-item p { margin: 0 0 18px; color: var(--grey-2); line-height: 1.65; }
+
+/* Cookiemelding (Google Analytics) */
+.ck-banner { position: fixed; left: 16px; bottom: 16px; z-index: 9990; max-width: 420px; background: #1F231E; color: #fff; border-radius: 18px; padding: 18px 20px; box-shadow: 0 10px 30px rgba(0,0,0,.25); font-size: 14px; line-height: 1.5; }
+.ck-banner p { margin: 0 0 12px; }
+.ck-banner a { color: var(--sunglow); }
+.ck-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+.ck-banner .btn-ghost { color: #fff; }
+.ck-link { color: inherit; }
+@media (max-width: 640px) { .ck-banner { left: 12px; right: 12px; bottom: 96px; max-width: none; } }
