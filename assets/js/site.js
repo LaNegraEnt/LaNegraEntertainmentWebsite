@@ -117,7 +117,7 @@
   });
 })();
 
-/* Google Analytics 4 (G-G2DXEQDSCM): laadt pas nadat de bezoeker toestemming geeft (AVG / cookiewet).
+/* Google Analytics 4 (G-G2DXEQDSCM): cookies pas nadat de bezoeker toestemming geeft (AVG / cookiewet, Consent Mode).
    De keuze wordt onthouden; via een link "Cookie-instellingen" onderaan kan de bezoeker hem wijzigen. */
 (function () {
   var ID = 'G-G2DXEQDSCM', KEY = 'ln-cookies';
@@ -134,15 +134,8 @@
 
   function lees() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
   function bewaar(v) { try { localStorage.setItem(KEY, v); } catch (e) {} }
-  var geladen = false;
-  function laadGA() {
-    if (geladen) return; geladen = true;
-    window.gtag('consent', 'default', { ad_storage: 'denied', ad_user_data: 'denied', ad_personalization: 'denied', analytics_storage: 'granted' });
-    window.gtag('js', new Date());
-    window.gtag('config', ID, { anonymize_ip: true });
-    var s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + ID;
-    document.head.appendChild(s);
-  }
+  // De Google-tag zelf staat in de <head> van elke pagina (standaard: geen toestemming, geen cookies).
+  function laadGA() { window.gtag('consent', 'update', { analytics_storage: 'granted' }); }
   function verwijderGA() { document.cookie.split(';').forEach(function (c) { var n = c.split('=')[0].trim(); if (/^_ga/.test(n)) document.cookie = n + '=; Max-Age=0; path=/; domain=.' + location.hostname.replace(/^www\./, ''); }); }
 
   function banner() {
@@ -153,13 +146,13 @@
     d.addEventListener('click', function (e) {
       var k = e.target.getAttribute && e.target.getAttribute('data-ck'); if (!k) return;
       bewaar(k); d.remove();
-      if (k === 'ja') laadGA(); else verwijderGA();
+      if (k === 'ja') laadGA(); else { window.gtag('consent', 'update', { analytics_storage: 'denied' }); verwijderGA(); }
     });
     document.body.appendChild(d);
   }
 
   var keuze = lees();
-  if (keuze === 'ja') laadGA(); else if (keuze !== 'nee') banner();
+  if (keuze !== 'ja' && keuze !== 'nee') banner();
 
   // Link onderaan de pagina om de keuze te wijzigen
   var fb = document.querySelector('.footer-bottom .wrap');
