@@ -245,12 +245,48 @@ function page_wis() {
     q('DELETE FROM ' . ($w === 'klant' ? 'clients' : 'bookings') . ' WHERE id=?', [$ID]);
     go($w === 'klant' ? 'klanten' : 'aanvragen', [], ucfirst($w) . ' verwijderd.');
 }
+/** Haalt optredens uit de Google Agenda "La Negra optredens" (dezelfde koppeling als de website) op als bevestigde boekingen. */
+function page_importeer() {
+    $g = __DIR__ . '/../../agenda/_google.php';
+    if (!is_file($g)) go('agenda', [], 'De Google Agenda-koppeling van de website is niet gevonden.');
+    require_once $g;
+    if (LNA_CALENDAR_ID === '') go('agenda', [], 'Google Agenda is nog niet gekoppeld op de website.');
+    if (!in_array('gcal_id', array_column(rows('PRAGMA table_info(bookings)'), 'name'), true)) {
+        db()->exec('ALTER TABLE bookings ADD COLUMN gcal_id TEXT'); db()->exec('CREATE UNIQUE INDEX b_gcal ON bookings(gcal_id)');
+    }
+    $tz = new DateTimeZone('Europe/Amsterdam');
+    try { $evs = lna_events(new DateTimeImmutable('first day of this month 00:00', $tz), new DateTimeImmutable('+24 months', $tz)); }
+    catch (Throwable $t) { go('agenda', [], 'Ophalen uit Google Agenda mislukt: ' . $t->getMessage()); }
+    $new = 0; $had = 0; $skip = 0; $first = null;
+    db()->beginTransaction();
+    foreach ($evs as $e) {
+        $gid = (string)($e['id'] ?? ''); $title = trim((string)($e['summary'] ?? ''));
+        if ($gid === '' || stripos($title, 'OPTIE') === 0 || empty($e['start']['dateTime'])) { $skip++; continue; }
+        if (val('SELECT 1 FROM bookings WHERE gcal_id=?', [$gid])) { $had++; continue; }
+        $s = (new DateTimeImmutable($e['start']['dateTime']))->setTimezone($tz);
+        $en = empty($e['end']['dateTime']) ? null : (new DateTimeImmutable($e['end']['dateTime']))->setTimezone($tz);
+        $desc = trim(html_entity_decode(strip_tags(preg_replace('#<br\s*/?>|</p>|</div>#i', "\n", (string)($e['description'] ?? ''))), ENT_QUOTES, 'UTF-8'));
+        $f = function ($k) use ($desc) { return preg_match('/^' . $k . ':[ \t]*(.*)$/mi', $desc, $m) ? trim($m[1]) : ''; };
+        $naam = $f('Naam'); $email = $f('E-mail'); $plaats = $f('Plaats'); $act = $f('Act');
+        if ($naam === '') $naam = trim(preg_replace('/^(GEBOEKT|BEVESTIGD)\s*[–-]\s*/iu', '', $title)) ?: 'Onbekend (Google Agenda)';
+        $cid = client_for(['type' => 'particulier', 'name' => mb_substr($naam, 0, 120), 'company' => '', 'email' => filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : '',
+            'phone' => mb_substr($f('Telefoon'), 0, 40), 'city' => mb_substr($plaats, 0, 160)]);
+        q('INSERT INTO bookings (client_id,status,event_type,event_date,start_time,end_time,venue,city,country,source,wish,notes,confirmed_at,created,updated,gcal_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+            [$cid, 'bevestigd', '', $s->format('Y-m-d'), $s->format('H:i'), $en ? $en->format('H:i') : null, mb_substr((string)($e['location'] ?? ''), 0, 160), mb_substr($plaats, 0, 160), 'Nederland',
+             'Google Agenda', $act !== '' ? 'Gewenste act: ' . $act : '', mb_substr(trim('Uit Google Agenda: ' . $title . "\n\n" . $desc), 0, 4000), today(), date('c'), date('c'), $gid]);
+        addlog(db()->lastInsertId(), 'Overgenomen uit Google Agenda');
+        $new++; $first = $first ?: $s->format('Y-m');
+    }
+    db()->commit();
+    go('agenda', $first ? ['m' => $first] : [], $new . ' ' . ($new === 1 ? 'optreden' : 'optredens') . ' overgenomen uit Google Agenda.'
+        . ($had ? " $had stond(en) er al in." : '') . ($skip ? " $skip overgeslagen (opties of hele dagen)." : '') . ($new ? ' Vul bedragen en contactgegevens per boeking aan.' : ''));
+}
 function page_agenda() {
     $m = preg_match('/^20\d\d-(0[1-9]|1[0-2])$/', $_GET['m'] ?? '') ? $_GET['m'] : date('Y-m');
     $first = "$m-01"; $n = (int)date('t', strtotime($first)); $off = ((int)date('N', strtotime($first))) - 1;
     $by = []; foreach (rows(BQ . "WHERE substr(b.event_date,1,7)=? AND b.status<>'vervallen' ORDER BY b.start_time", [$m]) as $b) $by[$b['event_date']][] = $b;
     top('Agenda', 'agenda');
-    echo '<div class="head"><h1>' . ucfirst(MAANDEN[(int)substr($m, 5)]) . ' ' . substr($m, 0, 4) . '</h1><div class="btns"><a class="btn ghost" href="' . url('agenda', ['m' => date('Y-m', strtotime("$first -1 month"))]) . '">Vorige</a><a class="btn ghost" href="' . url('agenda') . '">Nu</a><a class="btn ghost" href="' . url('agenda', ['m' => date('Y-m', strtotime("$first +1 month"))]) . '">Volgende</a></div></div>';
+    echo '<div class="head"><h1>' . ucfirst(MAANDEN[(int)substr($m, 5)]) . ' ' . substr($m, 0, 4) . '</h1><div class="btns"><a class="btn ghost" href="' . url('agenda', ['m' => date('Y-m', strtotime("$first -1 month"))]) . '">Vorige</a><a class="btn ghost" href="' . url('agenda') . '">Nu</a><a class="btn ghost" href="' . url('agenda', ['m' => date('Y-m', strtotime("$first +1 month"))]) . '">Volgende</a>' . '<form method="post" action="' . url('importeer') . '">' . csrf() . '<button class="btn ghost">Ophalen uit Google Agenda</button></form>' . '</div></div>';
     echo '<div class="cal"><div class="dn">ma</div><div class="dn">di</div><div class="dn">wo</div><div class="dn">do</div><div class="dn">vr</div><div class="dn">za</div><div class="dn">zo</div>' . str_repeat('<div class="off"></div>', $off);
     for ($i = 1; $i <= $n; $i++) {
         $d = sprintf('%s-%02d', $m, $i); $has = isset($by[$d]);
@@ -312,6 +348,7 @@ function page_instellingen() {
     echo '<div class="head"><h1>Meer</h1></div><div class="split"><div class="stack"><section class="card"><h2>Acts en prijzen</h2><p>Pas je acts, prijzen en toelichting aan.</p><a class="btn dark" href="' . url('acts') . '">Acts beheren</a></section><form method="post" class="card">' . csrf() . '<input type="hidden" name="form" value="reken"><h2>Rekenregels</h2><div class="grid">'
         . field('Reiskosten per km (€)', 'km_tarief', plain(setting('km_tarief')), 'inputmode="decimal"') . field('Toeslag buitenland (%)', 'toeslag_buitenland', plain(setting('toeslag_buitenland')), 'inputmode="decimal"') . field('Reservering (€)', 'reservering', plain(setting('reservering')), 'inputmode="decimal"') . field('Offerte opvolgen na (dagen)', 'opvolgdagen', plain(setting('opvolgdagen')), 'inputmode="numeric"') . '</div><button class="btn dark">Opslaan</button></form>';
     echo '<section class="card"><h2>Agenda koppelen</h2><p>Voeg deze link toe in Google Agenda (via URL), Outlook of je iPhone. Bevestigde boekingen verschijnen dan vanzelf. Houd de link privé.</p><input class="copy" readonly aria-label="Agendalink" value="' . h($base . '/agenda.php?sleutel=' . setting('agenda_sleutel')) . '"><form method="post">' . csrf() . '<input type="hidden" name="form" value="sleutel"><button class="linkbtn">Nieuwe link maken</button></form></section></div>';
+    echo '<section class="card"><h2>Google Agenda</h2><p>Haal de optredens uit je agenda "La Negra optredens" op als bevestigde boekingen. Al opgehaalde afspraken worden overgeslagen, net als opties ("OPTIE") en hele-dag-afspraken.</p>' . '<form method="post" action="' . url('importeer') . '">' . csrf() . '<button class="btn ghost">Ophalen uit Google Agenda</button></form>' . '</section>';
     echo '<div class="stack"><section class="card"><h2>Website koppelen</h2><p>Zet deze regel onderaan elke pagina met het aanvraagformulier, vlak voor &lt;/body&gt;. Aanvragen komen dan ook hier binnen. Je huidige mail blijft werken.</p><input class="copy" readonly aria-label="Code voor de website" value="' . h('<script src="' . $base . '/koppeling.js"></script>') . '"></section>';
     echo '<section class="card"><h2>Back-up en export</h2><p>Download elke week een back-up en bewaar die veilig, want er staan klantgegevens in.</p><div class="btns"><form method="post" action="' . url('backup') . '">' . csrf() . '<button class="btn dark">Back-up</button></form><form method="post" action="' . url('export') . '">' . csrf() . '<button class="btn ghost">Excel-lijst (csv)</button></form></div></section>';
     echo '<form method="post" class="card">' . csrf() . '<input type="hidden" name="form" value="ww"><h2>Wachtwoord</h2>' . field('Huidig wachtwoord', 'old', '', 'type="password" required autocomplete="current-password"') . field('Nieuw wachtwoord', 'new', '', 'type="password" required minlength="10" autocomplete="new-password"') . '<button class="btn dark">Wijzig wachtwoord</button></form><form method="post" action="' . url('uitloggen') . '">' . csrf() . '<button class="btn ghost">Uitloggen</button></form></div></div>';

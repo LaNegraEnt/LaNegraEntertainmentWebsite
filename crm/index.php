@@ -28,7 +28,7 @@ $me = empty($_SESSION['uid']) ? null : row('SELECT * FROM users WHERE id=?', [$_
 if (!$me) { page_login(); exit; }
 
 setcookie(session_name(), session_id(), ['expires' => time() + DAGEN30, 'path' => '/', 'secure' => $https, 'httponly' => true, 'samesite' => 'Lax']);
-$routes = ['vandaag', 'aanvragen', 'boeking', 'nieuw', 'agenda', 'klanten', 'klant', 'acts', 'instellingen', 'bereken', 'status', 'notitie', 'opvolging', 'betaald', 'wis', 'export', 'backup', 'uitloggen'];
+$routes = ['vandaag', 'aanvragen', 'boeking', 'nieuw', 'agenda', 'klanten', 'klant', 'acts', 'instellingen', 'bereken', 'status', 'notitie', 'opvolging', 'betaald', 'wis', 'export', 'backup', 'uitloggen', 'importeer'];
 if (!in_array($P, $routes, true)) go('vandaag');
-if (in_array($P, ['bereken', 'status', 'notitie', 'opvolging', 'betaald', 'wis', 'backup', 'export', 'uitloggen'], true) && !$POST) go('vandaag');
+if (in_array($P, ['bereken', 'status', 'notitie', 'opvolging', 'betaald', 'wis', 'backup', 'export', 'uitloggen', 'importeer'], true) && !$POST) go('vandaag');
 ('page_' . $P)();
