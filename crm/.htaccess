@@ -1,2 +1,7 @@
 Options -Indexes
 DirectoryIndex index.php
+
+# Appbestand voor "Zet op beginscherm" (de site blokkeert .json standaard)
+<Files "manifest.json">
+  Require all granted
+</Files>
