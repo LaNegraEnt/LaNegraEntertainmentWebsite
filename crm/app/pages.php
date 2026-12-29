@@ -5,7 +5,7 @@ function top($title, $nav = '') {
     $links = ['vandaag' => 'Vandaag', 'aanvragen' => 'Aanvragen', 'agenda' => 'Agenda', 'klanten' => 'Klanten', 'instellingen' => 'Meer'];
     $ic = ['vandaag' => 'M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z', 'aanvragen' => 'M4 5h16M4 12h16M4 19h10', 'agenda' => 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',
         'klanten' => 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6', 'instellingen' => 'M5 12h.01M12 12h.01M19 12h.01'];
-    echo '<!DOCTYPE html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>' . h($title) . ' | La Negra CRM</title><link rel="icon" href="assets/favicon.png"><link rel="apple-touch-icon" href="assets/app-180.png"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#ffffff"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="La Negra"><link rel="stylesheet" href="assets/crm.css?v=2"></head><body' . ($me ? '' : ' class="login"') . '>';
+    echo '<!DOCTYPE html><html lang="nl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><title>' . h($title) . ' | La Negra CRM</title><link rel="icon" href="assets/favicon.png"><link rel="apple-touch-icon" href="assets/app-180.png"><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#ffffff"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="La Negra"><link rel="stylesheet" href="assets/crm.css?v=3"></head><body' . ($me ? '' : ' class="login"') . '>';
     if ($me) {
         echo '<header class="top"><a href="' . url('vandaag') . '"><img src="assets/logo.png" alt="La Negra Entertainment" width="120" height="56"></a><nav>';
         foreach ($links as $k => $l) echo '<a href="' . url($k) . '"' . ($nav === $k ? ' aria-current="page"' : '') . '><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' . $ic[$k] . '"/></svg><span>' . $l . '</span></a>';
@@ -292,9 +292,13 @@ function page_agenda() {
         $d = sprintf('%s-%02d', $m, $i); $has = isset($by[$d]);
         echo '<div class="day' . ($d === today() ? ' now' : '') . ($has ? ' has' : '') . '"><a class="nr" href="' . url('nieuw', ['datum' => $d]) . '" aria-label="Nieuwe aanvraag op ' . nl($d) . '">' . $i . '</a><span class="wd">' . DAGEN[date('w', strtotime($d))] . '</span>';
         foreach ($by[$d] ?? [] as $b) echo '<a class="ev s-' . $b['status'] . '" href="' . url('boeking', ['id' => $b['id']]) . '">' . ($b['start_time'] ? h($b['start_time']) . ' ' : '') . h(who($b)) . '</a>';
+        if ($has) echo '<a class="jump" href="#d-' . $d . '" aria-label="Optredens op ' . nl($d) . '"></a>';
         echo '</div>';
     }
-    echo '</div>' . ($by ? '' : '<p class="empty mob">Geen aanvragen of optredens in deze maand.</p>') . '<p class="legend">' . badge('bevestigd') . badge('gespeeld') . badge('nieuw') . badge('offerte') . badge('overleg') . '</p>';
+    echo '</div>';
+    // Telefoon: onder de kalender de optredens per dag
+    if ($by) { ksort($by); echo '<div class="mlist">'; foreach ($by as $d => $list) { echo '<div class="mday" id="d-' . $d . '"><b>' . nl($d, true) . '</b>'; foreach ($list as $b) echo '<a class="ev s-' . $b['status'] . '" href="' . url('boeking', ['id' => $b['id']]) . '">' . ($b['start_time'] ? h($b['start_time']) . ' ' : '') . h(who($b)) . '</a>'; echo '</div>'; } echo '</div>'; }
+    echo ($by ? '' : '<p class="empty mob">Geen aanvragen of optredens in deze maand.</p>') . '<p class="legend">' . badge('bevestigd') . badge('gespeeld') . badge('nieuw') . badge('offerte') . badge('overleg') . '</p>';
     bottom();
 }
 function page_klanten() {
