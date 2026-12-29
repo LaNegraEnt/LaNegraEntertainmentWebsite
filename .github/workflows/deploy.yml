@@ -152,6 +152,41 @@ jobs:
           lftp -u "$SFTP_USERNAME,$SFTP_PASSWORD" -p "${SFTP_PORT:-21}" "ftp://$SFTP_HOST" \
             -e "$MIRROR put .deploy-rev -o \"$DIR/.deploy-rev\"; bye"
 
+      - name: CRM-instellingen op de server zetten
+        # Schrijft crm/app/config.php (staat niet in de repo) met de installatiecode uit secret
+        # CRM_INSTALLATIECODE en een willekeurige databasenaam. Een bestaand bestand wordt nooit
+        # overschreven: daar hangt de database aan. Leeg secret = overslaan.
+        env:
+          CRM_INSTALLATIECODE: ${{ secrets.CRM_INSTALLATIECODE }}
+        run: |
+          if [ -z "$CRM_INSTALLATIECODE" ]; then echo "::warning::Geen CRM_INSTALLATIECODE ingesteld, crm/app/config.php niet geplaatst"; exit 0; fi
+          case "$CRM_INSTALLATIECODE" in *[!A-Za-z0-9-]*) echo "::error::CRM_INSTALLATIECODE bevat ongeldige tekens"; exit 1;; esac
+          DIR="${SFTP_REMOTE_DIR:-public_html}/crm/app"
+          OK=0
+          for i in 1 2 3; do
+            if LIST=$(lftp -u "$SFTP_USERNAME,$SFTP_PASSWORD" -p "${SFTP_PORT:-21}" "ftp://$SFTP_HOST" -e "cls -1a \"$DIR/\"; bye" 2>lftp-err.txt); then OK=1; break; fi
+            echo "::warning::FTP-poging $i om $DIR uit te lezen mislukte: $(tr '\n' ' ' < lftp-err.txt)"
+            sleep 30
+          done
+          [ "$OK" = 1 ] || { echo "::error::FTP: kon $DIR niet uitlezen"; exit 1; }
+          if echo "$LIST" | grep -qE '(^|/)config\.php$'; then echo "crm/app/config.php staat al op de server, niet aangeraakt"; exit 0; fi
+          F="$RUNNER_TEMP/crm-config.php"
+          {
+            echo "<?php"
+            echo "// Instellingen van het CRM. Geplaatst door de deploy-pipeline (secret CRM_INSTALLATIECODE). Deel dit bestand met niemand."
+            echo "return ["
+            echo "    'installatiecode' => '$CRM_INSTALLATIECODE',"
+            echo "    // Wachtwoord vergeten? Zet dit op de server op true, open het CRM en kies een nieuw wachtwoord. Daarna weer op false."
+            echo "    'wachtwoord_reset' => false,"
+            echo "    'database' => 'crm-$(openssl rand -hex 12).sqlite',"
+            echo "];"
+          } > "$F"
+          lftp -u "$SFTP_USERNAME,$SFTP_PASSWORD" -p "${SFTP_PORT:-21}" "ftp://$SFTP_HOST" \
+            -e "put \"$F\" -o \"$DIR/config.php\"; chmod 775 \"${SFTP_REMOTE_DIR:-public_html}/crm/data\"; bye" \
+            || lftp -u "$SFTP_USERNAME,$SFTP_PASSWORD" -p "${SFTP_PORT:-21}" "ftp://$SFTP_HOST" -e "put \"$F\" -o \"$DIR/config.php\"; bye"
+          rm -f "$F"
+          echo "crm/app/config.php geplaatst"
+
       - name: Revolut-sleutel op de server zetten
         # Schrijft config-revolut.php (staat niet in de repo) met de secret REVOLUT_SECRET_KEY.
         # Leeg secret = stap overslaan, een bestaand bestand op de server blijft dan staan.
