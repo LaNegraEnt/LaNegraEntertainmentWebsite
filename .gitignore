@@ -3,3 +3,4 @@ crm/app/config.php
 crm/data/*
 !crm/data/.htaccess
 !crm/data/index.php
+.vscode/
